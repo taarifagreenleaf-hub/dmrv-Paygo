@@ -27,6 +27,7 @@ provider yourself. It also reads the free-form messages customers send and
 | Give each customer an **sms-cust-id** and track them | `CustomerEntity` + `CustomerId`; assigned on payment, quoted back by the customer, linked on reply |
 | Group normal messages by sender/payee | `ContactGroupEntity`, keyed by counterparty number/name |
 | Forward **100%** of payment SMS from every provider | `PaymentSenders` recognises each operator's sender ID, so a payment is forwarded even if the detailed regex drifts; `MessageProcessor.forward()` sends to the settings targets |
+| Send every payment to the **Paygo backend** (token service) | `PaygoBackendClient` POSTs `PaygoPayload` JSON to the configured HTTPS endpoint; the primary, reliable path into Paygo |
 | Database for all information | Room (`PaygoDatabase`): messages, transactions, groups, rules, event log |
 | Send & download the data | `DataExporter` → CSV / JSON shared via `FileProvider` |
 
@@ -141,6 +142,39 @@ This means every real payment notification from every supported provider is
 forwarded, even when an operator quietly changes its message format. Ordinary
 customer SMS (sent from a normal `+255…` number) are never mistaken for
 payments.
+
+## Sending payments to the Paygo backend
+
+Beyond SMS/WhatsApp forwarding, the app POSTs every detected payment to the
+**Paygo token service** over HTTPS — the primary, most reliable way to get
+payments into Paygo (no second handset in the loop).
+
+- Configure it under **Settings ▸ Send to Paygo backend**: toggle on/off, the
+  endpoint URL (default `https://token-service.paygo-africa.com/`), and an
+  optional API key/token (sent as `Authorization: Bearer <key>`).
+- Use **Send test to Paygo** on that screen to confirm the phone can reach the
+  backend; it posts a small `{"event":"test", …}` payload and shows the HTTP
+  result.
+- Each real payment is posted as JSON (`PaygoPayload`):
+
+  ```json
+  {
+    "event": "payment_received", "source": "autosms", "parsed": true,
+    "provider": "mixx", "amount": 50000, "currency": "TZS",
+    "senderName": "JOHN DOE", "senderNumber": "+255712345678",
+    "customerId": "CUST-0001", "reference": "AB12CD34", "balanceAfter": 120000,
+    "smsSender": "MIXX BY YAS", "smsBody": "…raw SMS…",
+    "timestamp": 1700000000000, "messageId": 42, "simSubscriptionId": 1
+  }
+  ```
+
+  `parsed` is `false` (and `amount` may be `null`) for a payment recognised by
+  sender ID that the rules couldn't fully read — it is still posted so Paygo
+  never misses one. Every attempt is written to the in-app event log.
+
+> If the token service expects a specific path, field names, or auth scheme,
+> set the exact URL in Settings; the field mapping above can be adjusted in
+> `PaygoPayload` to match the backend's contract.
 
 ## Customer IDs (sms-cust-id)
 

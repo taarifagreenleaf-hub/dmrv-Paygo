@@ -11,6 +11,8 @@ import com.greenleaf.paygo.data.db.entity.TransactionEntity
 import com.greenleaf.paygo.data.prefs.PaygoSettings
 import com.greenleaf.paygo.data.prefs.SettingsStore
 import com.greenleaf.paygo.data.repo.PaygoRepository
+import com.greenleaf.paygo.net.PaygoBackendClient
+import com.greenleaf.paygo.net.PaygoPayload
 import com.greenleaf.paygo.parser.InfoExtractor
 import com.greenleaf.paygo.parser.ParseResult
 import com.greenleaf.paygo.parser.PaymentParser
@@ -35,7 +37,8 @@ class MessageProcessor(
     private val parser: PaymentParser,
     private val infoExtractor: InfoExtractor,
     private val smsSender: SmsSender,
-    private val whatsAppSender: WhatsAppSender
+    private val whatsAppSender: WhatsAppSender,
+    private val backendClient: PaygoBackendClient
 ) {
 
     suspend fun process(address: String, body: String, timestamp: Long, simId: Int) {
@@ -123,7 +126,53 @@ class MessageProcessor(
                 autoReply(stored, transaction, settings)
             }
             if (settings.forwardEnabled) forward(stored, transaction, settings, isPaymentSms, provider)
+            // Primary channel: push every payment to the Paygo backend (token service).
+            if (settings.backendEnabled && isPaymentSms) {
+                sendToBackend(stored, transaction, settings, provider)
+            }
         }
+    }
+
+    private suspend fun sendToBackend(
+        message: MessageEntity,
+        txn: TransactionEntity?,
+        settings: PaygoSettings,
+        provider: String?
+    ) {
+        if (settings.backendUrl.isBlank()) return
+        val payload = PaygoPayload.build(
+            parsed = txn != null,
+            provider = provider,
+            amount = txn?.amount,
+            senderName = txn?.counterpartyName,
+            senderNumber = txn?.counterpartyNumber,
+            customerId = message.customerId,
+            reference = txn?.reference,
+            balanceAfter = txn?.balanceAfter,
+            smsSender = message.address,
+            smsBody = message.body,
+            timestamp = message.timestamp,
+            messageId = message.id,
+            simSubscriptionId = message.simSubscriptionId
+        )
+        val result = backendClient.post(settings, payload)
+        val response = result.getOrNull()
+        val ok = response?.success == true
+        repo.logEvent(
+            EventLogEntity(
+                messageId = message.id,
+                action = if (ok) "FORWARD_BACKEND" else "ERROR",
+                target = settings.backendUrl,
+                detail = when {
+                    ok -> "POST ${response!!.code}: ${response.body.take(300)}"
+                    response != null -> "Backend HTTP ${response.code}: ${response.body.take(300)}"
+                    else -> "Backend POST failed: ${result.exceptionOrNull()?.message}"
+                },
+                success = ok,
+                timestamp = System.currentTimeMillis()
+            )
+        )
+        if (ok) repo.updateMessage(message.copy(forwarded = true))
     }
 
     /**

@@ -22,6 +22,13 @@ data class PaygoSettings(
     val forwardWhatsAppNumber: String = "",
     val forwardOnlyPayments: Boolean = true,
 
+    /** Send every detected payment to the Paygo backend (token service) over HTTPS. */
+    val backendEnabled: Boolean = true,
+    /** Paygo backend endpoint that receives payment JSON. */
+    val backendUrl: String = "https://token-service.paygo-africa.com/",
+    /** Optional bearer token/API key for the backend (sent as Authorization: Bearer). */
+    val backendApiKey: String = "",
+
     /** Assign each paying customer an sms-cust-id and ask them to quote it. */
     val trackCustomers: Boolean = true,
     /** Prefix for generated customer ids, e.g. "CUST" -> CUST-0001. */
@@ -50,6 +57,9 @@ class SettingsStore(private val context: Context) {
             forwardSmsNumbers = p[FWD_SMS] ?: "",
             forwardWhatsAppNumber = p[FWD_WA] ?: "",
             forwardOnlyPayments = p[FWD_ONLY_PAY] ?: true,
+            backendEnabled = p[BACKEND_ON] ?: true,
+            backendUrl = p[BACKEND_URL] ?: "https://token-service.paygo-africa.com/",
+            backendApiKey = p[BACKEND_KEY] ?: "",
             trackCustomers = p[TRACK_CUST] ?: true,
             customerIdPrefix = p[CUST_PREFIX] ?: "CUST",
             whatsAppMode = p[WA_MODE] ?: WhatsAppMode.ACCESSIBILITY.name,
@@ -67,6 +77,9 @@ class SettingsStore(private val context: Context) {
                 forwardSmsNumbers = p[FWD_SMS] ?: "",
                 forwardWhatsAppNumber = p[FWD_WA] ?: "",
                 forwardOnlyPayments = p[FWD_ONLY_PAY] ?: true,
+                backendEnabled = p[BACKEND_ON] ?: true,
+                backendUrl = p[BACKEND_URL] ?: "https://token-service.paygo-africa.com/",
+                backendApiKey = p[BACKEND_KEY] ?: "",
                 trackCustomers = p[TRACK_CUST] ?: true,
                 customerIdPrefix = p[CUST_PREFIX] ?: "CUST",
                 whatsAppMode = p[WA_MODE] ?: WhatsAppMode.ACCESSIBILITY.name,
@@ -80,6 +93,9 @@ class SettingsStore(private val context: Context) {
             p[FWD_SMS] = next.forwardSmsNumbers
             p[FWD_WA] = next.forwardWhatsAppNumber
             p[FWD_ONLY_PAY] = next.forwardOnlyPayments
+            p[BACKEND_ON] = next.backendEnabled
+            p[BACKEND_URL] = next.backendUrl
+            p[BACKEND_KEY] = next.backendApiKey
             p[TRACK_CUST] = next.trackCustomers
             p[CUST_PREFIX] = next.customerIdPrefix
             p[WA_MODE] = next.whatsAppMode
@@ -95,6 +111,9 @@ class SettingsStore(private val context: Context) {
         val FWD_SMS = stringPreferencesKey("forward_sms_numbers")
         val FWD_WA = stringPreferencesKey("forward_whatsapp_number")
         val FWD_ONLY_PAY = booleanPreferencesKey("forward_only_payments")
+        val BACKEND_ON = booleanPreferencesKey("backend_enabled")
+        val BACKEND_URL = stringPreferencesKey("backend_url")
+        val BACKEND_KEY = stringPreferencesKey("backend_api_key")
         val TRACK_CUST = booleanPreferencesKey("track_customers")
         val CUST_PREFIX = stringPreferencesKey("customer_id_prefix")
         val WA_MODE = stringPreferencesKey("whatsapp_mode")

@@ -4,6 +4,7 @@ import android.content.Context
 import com.greenleaf.paygo.data.db.PaygoDatabase
 import com.greenleaf.paygo.data.prefs.SettingsStore
 import com.greenleaf.paygo.data.repo.PaygoRepository
+import com.greenleaf.paygo.net.PaygoBackendClient
 import com.greenleaf.paygo.parser.InfoExtractor
 import com.greenleaf.paygo.parser.PaymentParser
 import com.greenleaf.paygo.sms.MessageProcessor
@@ -39,8 +40,12 @@ object ServiceLocator {
     val infoExtractor: InfoExtractor by lazy { InfoExtractor() }
     val smsSender: SmsSender by lazy { SmsSender(ctx()) }
     val whatsAppSender: WhatsAppSender by lazy { WhatsAppSender(ctx()) }
+    val backendClient: PaygoBackendClient by lazy { PaygoBackendClient() }
 
     val messageProcessor: MessageProcessor by lazy {
-        MessageProcessor(repository, settingsStore, parser, infoExtractor, smsSender, whatsAppSender)
+        MessageProcessor(
+            repository, settingsStore, parser, infoExtractor,
+            smsSender, whatsAppSender, backendClient
+        )
     }
 }

@@ -6,8 +6,10 @@ import androidx.lifecycle.viewModelScope
 import com.greenleaf.paygo.data.prefs.PaygoSettings
 import com.greenleaf.paygo.di.ServiceLocator
 import com.greenleaf.paygo.export.DataExporter
+import com.greenleaf.paygo.net.PaygoPayload
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -35,6 +37,25 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         onReady(file)
+    }
+
+    /**
+     * Sends a sample payload to the configured Paygo backend so the user can
+     * confirm connectivity from the phone, and reports a human-readable result.
+     */
+    fun testBackend(onResult: (String) -> Unit) = viewModelScope.launch {
+        val current = settingsStore.settings.first()
+        val result = withContext(Dispatchers.IO) {
+            ServiceLocator.backendClient.post(current, PaygoPayload.sample())
+        }
+        val response = result.getOrNull()
+        onResult(
+            when {
+                response?.success == true -> "OK (HTTP ${response.code}). Backend reachable."
+                response != null -> "Backend responded HTTP ${response.code}: ${response.body.take(200)}"
+                else -> "Failed: ${result.exceptionOrNull()?.message ?: "unknown error"}"
+            }
+        )
     }
 
 }

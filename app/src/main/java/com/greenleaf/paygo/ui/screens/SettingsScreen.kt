@@ -58,6 +58,49 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
             }
         }
 
+        SectionCard("Send to Paygo backend") {
+            Text(
+                "Pushes every detected payment to the Paygo token service over the " +
+                    "internet. This is the most reliable way to get payments into Paygo.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            SettingSwitch("Send payments to Paygo", settings.backendEnabled) {
+                vm.update { s -> s.copy(backendEnabled = it) }
+            }
+            LabeledField("Paygo backend URL", settings.backendUrl) {
+                vm.update { s -> s.copy(backendUrl = it) }
+            }
+            LabeledField("API key / token (optional)", settings.backendApiKey) {
+                vm.update { s -> s.copy(backendApiKey = it) }
+            }
+
+            var testResult by remember { mutableStateOf<String?>(null) }
+            var testing by remember { mutableStateOf(false) }
+            OutlinedButton(
+                onClick = {
+                    testing = true
+                    testResult = null
+                    vm.testBackend { result ->
+                        testResult = result
+                        testing = false
+                    }
+                },
+                enabled = !testing,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+            ) {
+                Text(if (testing) "Sending test…" else "Send test to Paygo")
+            }
+            testResult?.let { result ->
+                val ok = result.startsWith("OK")
+                Text(
+                    result,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+        }
+
         SectionCard("Customer tracking") {
             SettingSwitch("Assign sms-cust-id to payers", settings.trackCustomers) {
                 vm.update { s -> s.copy(trackCustomers = it) }
